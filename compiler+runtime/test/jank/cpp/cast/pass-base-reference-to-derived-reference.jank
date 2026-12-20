@@ -1,0 +1,23 @@
+(cpp/raw "namespace jank::cpp::cast::pass_base_reference_to_derived_reference
+          {
+            struct shape
+            {
+              virtual ~shape() = default;
+            };
+
+            struct circle : shape
+            {
+              int radius{ 42 };
+            };
+
+            shape &make()
+            {
+              static circle c;
+              return c;
+            }
+          }")
+
+(let* [s (cpp/jank.cpp.cast.pass_base_reference_to_derived_reference.make)
+       c (cpp/cast (:& cpp/jank.cpp.cast.pass_base_reference_to_derived_reference.circle) s)]
+  (if (= 42 (.-radius c))
+    :success))

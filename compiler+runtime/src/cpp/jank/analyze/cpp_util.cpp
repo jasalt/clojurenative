@@ -971,6 +971,42 @@ namespace jank::analyze::cpp_util
     return cppinterop::is_assignable(to_no_ref, from);
   }
 
+  /* Asks Clang whether `static_cast<to>(from_value)` is well-formed. This covers the
+   * conversions which are the inverse of an implicit conversion, such as base pointer to
+   * derived pointer and integer to enum, as well as scoped enum to integer. Clang also
+   * enforces the rules we'd otherwise have to duplicate, such as rejecting casts from a
+   * virtual base, to an inaccessible or ambiguous base, or which drop const. */
+  bool is_static_castable(jtl::ptr<void> const from, jtl::ptr<void> const to)
+  {
+    auto const locked_interpreter{ runtime::__rt_ctx->jit_prc.interpreter.lock() };
+    auto &sema{ (*locked_interpreter)->getSema() };
+    auto &ast_ctx{ sema.getASTContext() };
+    auto const from_type{ clang::QualType::getFromOpaquePtr(from).getNonReferenceType() };
+    auto const to_type{ clang::QualType::getFromOpaquePtr(to) };
+    if(from_type.isNull() || to_type.isNull())
+    {
+      return false;
+    }
+
+    auto &diag{ (*locked_interpreter)->getCompilerInstance()->getDiagnostics() };
+    auto old_client{ diag.takeClient() };
+    diag.setClient(new clang::IgnoringDiagConsumer{}, true);
+    util::scope_exit const finally{ [&] { diag.setClient(old_client.release(), true); } };
+    clang::Sema::SFINAETrap const trap{ sema, true };
+
+    /* An lvalue, like a jank local, so that casts to references are judged correctly. */
+    clang::OpaqueValueExpr value{ clang::SourceLocation{},
+                                  from_type,
+                                  clang::ExprValueKind::VK_LValue };
+    auto const result{ sema.BuildCXXNamedCast(clang::SourceLocation{},
+                                              clang::tok::kw_static_cast,
+                                              ast_ctx.getTrivialTypeSourceInfo(to_type),
+                                              &value,
+                                              clang::SourceRange{},
+                                              clang::SourceRange{}) };
+    return !result.isInvalid() && !trap.hasErrorOccurred();
+  }
+
   bool is_pointer_to_void_conversion(jtl::ptr<void> const from, jtl::ptr<void> const to)
   {
     return (cppinterop::is_pointer_type(from) && cppinterop::is_pointer_type(to))

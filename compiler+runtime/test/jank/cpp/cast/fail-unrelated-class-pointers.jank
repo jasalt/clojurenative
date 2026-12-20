@@ -1,0 +1,21 @@
+; static_cast rejects unrelated class pointers; cpp/unsafe-cast is for those.
+(cpp/raw "namespace jank::cpp::cast::fail_unrelated_class_pointers
+          {
+            struct a
+            {
+            };
+
+            struct b
+            {
+            };
+
+            a *make()
+            {
+              static a v;
+              return &v;
+            }
+          }")
+
+(let* [p (cpp/cast (:* cpp/jank.cpp.cast.fail_unrelated_class_pointers.b)
+                   (cpp/jank.cpp.cast.fail_unrelated_class_pointers.make))]
+  :success)

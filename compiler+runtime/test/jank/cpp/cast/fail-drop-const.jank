@@ -1,0 +1,22 @@
+; static_cast cannot remove const, even when downcasting.
+(cpp/raw "namespace jank::cpp::cast::fail_drop_const
+          {
+            struct shape
+            {
+              virtual ~shape() = default;
+            };
+
+            struct circle : shape
+            {
+            };
+
+            shape const *make()
+            {
+              static circle c;
+              return &c;
+            }
+          }")
+
+(let* [c (cpp/cast (:* cpp/jank.cpp.cast.fail_drop_const.circle)
+                   (cpp/jank.cpp.cast.fail_drop_const.make))]
+  :success)

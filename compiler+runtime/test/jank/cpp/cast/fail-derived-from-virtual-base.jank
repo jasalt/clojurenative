@@ -1,0 +1,22 @@
+; static_cast cannot downcast from a virtual base.
+(cpp/raw "namespace jank::cpp::cast::fail_derived_from_virtual_base
+          {
+            struct base
+            {
+              virtual ~base() = default;
+            };
+
+            struct derived : virtual base
+            {
+            };
+
+            base *make()
+            {
+              static derived d;
+              return &d;
+            }
+          }")
+
+(let* [d (cpp/cast (:* cpp/jank.cpp.cast.fail_derived_from_virtual_base.derived)
+                   (cpp/jank.cpp.cast.fail_derived_from_virtual_base.make))]
+  :success)

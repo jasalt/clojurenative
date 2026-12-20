@@ -1,0 +1,17 @@
+(cpp/raw "namespace jank::cpp::cast::pass_scoped_enum_to_int
+          {
+            enum class perms : unsigned
+            {
+              none = 0,
+              owner_read = 0400
+            };
+
+            perms owner_read()
+            {
+              return perms::owner_read;
+            }
+          }")
+
+(let* [i (cpp/cast cpp/int (cpp/jank.cpp.cast.pass_scoped_enum_to_int.owner_read))]
+  (if (= 256 i)
+    :success))

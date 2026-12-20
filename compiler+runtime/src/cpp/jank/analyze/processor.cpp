@@ -4444,6 +4444,20 @@ namespace jank::analyze
                                                  value_expr);
     }
 
+    /* The remaining conversions static_cast allows, such as base pointer to derived pointer,
+     * integer to enum, and scoped enum to integer. Once Clang has accepted the static_cast, a
+     * C-style cast is generated, which is that same static_cast, including any pointer
+     * adjustment for a base at a non-zero offset. */
+    if(cpp_util::is_static_castable(value_type, cast_type))
+    {
+      return jtl::make_ref<expr::cpp_unsafe_cast>(position,
+                                                  current_frame,
+                                                  needs_box,
+                                                  l,
+                                                  cast_type,
+                                                  value_expr);
+    }
+
     return error::analyze_invalid_cpp_cast(
              util::format(
                "Invalid cast from `{}` to `{}`. This is impossible considering both constructors "
@@ -4539,7 +4553,9 @@ namespace jank::analyze
       auto const call_l{ make_box(l->data.rest().rest().conj({})) };
       return analyze_cpp_call(call_l, cpp_value, current_frame, position, fn_ctx, needs_box);
     }
-    else if(nullptr_to_array || cppinterop::is_c_style_convertible(value_type, cast_type))
+    /* Everything static_cast allows, a C-style cast allows too. */
+    else if(nullptr_to_array || cppinterop::is_c_style_convertible(value_type, cast_type)
+            || cpp_util::is_static_castable(value_type, cast_type))
     {
       return jtl::make_ref<expr::cpp_unsafe_cast>(position,
                                                   current_frame,

@@ -1,0 +1,30 @@
+; The second base is at a non-zero offset, so the cast must adjust the pointer.
+(cpp/raw "namespace jank::cpp::cast::pass_base_pointer_to_derived_pointer_with_offset
+          {
+            struct mixin
+            {
+              virtual ~mixin() = default;
+              int m{ 7 };
+            };
+
+            struct shape
+            {
+              virtual ~shape() = default;
+            };
+
+            struct square : mixin, shape
+            {
+              int side{ 9 };
+            };
+
+            shape *make()
+            {
+              static square s;
+              return &s;
+            }
+          }")
+
+(let* [s (cpp/jank.cpp.cast.pass_base_pointer_to_derived_pointer_with_offset.make)
+       sq (cpp/cast (:* cpp/jank.cpp.cast.pass_base_pointer_to_derived_pointer_with_offset.square) s)]
+  (if (= 9 (.-side sq))
+    :success))
